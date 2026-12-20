@@ -9,28 +9,48 @@ class Inventaris extends Model
 {
     use HasFactory;
 
-    // Nama tabel (opsional, kalau migrasi pakai 'inventaris' singular)
     protected $table = 'inventaris';
 
-    // Kolom yang bisa diisi
+    public const KATEGORI_LIST = [
+        'Elektronik',
+        'Furnitur',
+        'Perlengkapan Acara',
+        'ATK & Kantor',
+        'Kendaraan & Operasional',
+        'Lainnya',
+    ];
+
     protected $fillable = [
+        'kode_barang',
         'nama',
+        'kategori',
+        'deskripsi',
         'jumlah',
         'kondisi',
         'status',
         'foto',
     ];
 
-    // Relasi ke peminjaman ruangan
+    public static function generateKodeBarang(): string
+    {
+        $lastId = (int) static::max('id');
+        $next = $lastId + 1;
+
+        do {
+            $kode = 'INV-' . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+            $next++;
+        } while (static::where('kode_barang', $kode)->exists());
+
+        return $kode;
+    }
+
     public function peminjaman()
     {
         return $this->hasMany(Peminjaman::class);
     }
 
-    // Relasi ke peminjaman perorangan
     public function peminjamanPerson()
     {
         return $this->hasMany(PeminjamanPerson::class);
     }
 }
-

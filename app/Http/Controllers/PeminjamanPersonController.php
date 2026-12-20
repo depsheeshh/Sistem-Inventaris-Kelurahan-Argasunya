@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
+use App\Models\Inventaris;
+use App\Models\PeminjamanPerson;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\PeminjamanPerson;
-use App\Models\Inventaris;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class PeminjamanPersonController extends Controller
 {
@@ -17,11 +18,52 @@ class PeminjamanPersonController extends Controller
         }
     }
 
-    public function index()
+    private function buildFilteredQuery(Request $request)
     {
-        // Terbaru di atas
-        $peminjaman = PeminjamanPerson::with('inventaris')->latest()->paginate(10);
+        $query = PeminjamanPerson::with('inventaris');
+
+        if ($request->filled('q')) {
+            $q = trim($request->q);
+            $query->where(function ($sub) use ($q) {
+                $sub->where('kode_booking', 'like', "%{$q}%")
+                    ->orWhere('nama_peminjam', 'like', "%{$q}%")
+                    ->orWhere('kontak', 'like', "%{$q}%")
+                    ->orWhere('alamat', 'like', "%{$q}%")
+                    ->orWhere('keperluan', 'like', "%{$q}%")
+                    ->orWhereHas('inventaris', fn ($b) => $b->where('nama', 'like', "%{$q}%"));
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('kategori_peminjam')) {
+            $query->where('kategori_peminjam', $request->kategori_peminjam);
+        }
+
+        if ($request->filled('dari')) {
+            $query->whereDate('tanggal_pinjam', '>=', $request->dari);
+        }
+
+        if ($request->filled('sampai')) {
+            $query->whereDate('tanggal_pinjam', '<=', $request->sampai);
+        }
+
+        if ($request->input('terlambat') === '1') {
+            $query->where('status', 'disetujui')
+                ->whereNotNull('rencana_kembali')
+                ->whereDate('rencana_kembali', '<', now()->toDateString());
+        }
+
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        $peminjaman = $this->buildFilteredQuery($request)->latest()->paginate(10)->withQueryString();
         $inventaris = Inventaris::where('jumlah', '>', 0)->where('kondisi', '!=', 'hilang')->orderBy('nama')->get();
+
         return view('peminjaman_person.index', compact('peminjaman', 'inventaris'));
     }
 
@@ -30,12 +72,16 @@ class PeminjamanPersonController extends Controller
         $this->authorizeWrite();
 
         $request->validate([
-            'inventaris_id'  => 'required|exists:inventaris,id',
-            'nama_peminjam'  => 'required|string|max:100',
-            'kontak'         => 'nullable|string|max:50',
-            'foto_peminjam'  => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'jumlah_pinjam'  => 'required|integer|min:1',
-            'tanggal_pinjam' => 'required|date',
+            'inventaris_id'     => 'required|exists:inventaris,id',
+            'nama_peminjam'     => 'required|string|max:100',
+            'kategori_peminjam' => 'required|in:internal,masyarakat',
+            'kontak'            => 'nullable|string|max:50',
+            'alamat'            => 'nullable|string|max:255',
+            'keperluan'         => 'nullable|string|max:255',
+            'foto_peminjam'     => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'jumlah_pinjam'     => 'required|integer|min:1',
+            'tanggal_pinjam'    => 'required|date',
+            'rencana_kembali'   => 'nullable|date|after_or_equal:tanggal_pinjam',
         ]);
 
         $inventaris = Inventaris::findOrFail($request->inventaris_id);
@@ -53,17 +99,26 @@ class PeminjamanPersonController extends Controller
             $fotoPath = $request->file('foto_peminjam')->store('peminjaman_person', 'public');
         }
 
+        $kodeBooking = PeminjamanPerson::generateKodeBooking();
+
         PeminjamanPerson::create([
-            'inventaris_id'  => $request->inventaris_id,
-            'nama_peminjam'  => $request->nama_peminjam,
-            'kontak'         => $request->kontak,
-            'foto_peminjam'  => $fotoPath,
-            'jumlah_pinjam'  => $request->jumlah_pinjam,
-            'tanggal_pinjam' => $request->tanggal_pinjam,
-            'status'         => 'pending',
+            'kode_booking'      => $kodeBooking,
+            'inventaris_id'     => $request->inventaris_id,
+            'nama_peminjam'     => $request->nama_peminjam,
+            'kategori_peminjam' => $request->kategori_peminjam,
+            'kontak'            => $request->kontak,
+            'alamat'            => $request->alamat,
+            'keperluan'         => $request->keperluan,
+            'foto_peminjam'     => $fotoPath,
+            'jumlah_pinjam'     => $request->jumlah_pinjam,
+            'tanggal_pinjam'    => $request->tanggal_pinjam,
+            'rencana_kembali'   => $request->rencana_kembali,
+            'status'            => 'pending',
         ]);
 
-        return redirect('/peminjaman-person')->with('success', 'Request peminjaman berhasil dibuat');
+        ActivityLog::record('tambah', 'Peminjaman Perorangan', "Membuat peminjaman [{$kodeBooking}] untuk {$request->nama_peminjam} ({$inventaris->nama}, {$request->jumlah_pinjam} unit).");
+
+        return redirect('/peminjaman-person')->with('success', "Request peminjaman berhasil dibuat (Kode: {$kodeBooking})");
     }
 
     public function update(Request $request, $id)
@@ -71,15 +126,16 @@ class PeminjamanPersonController extends Controller
         $this->authorizeWrite();
 
         $request->validate([
-            'status' => 'required|in:disetujui,ditolak,dikembalikan',
+            'status'  => 'required|in:disetujui,ditolak,dikembalikan',
+            'catatan' => 'nullable|string|max:500',
         ]);
 
         $errorMessage = null;
+        $logDesc = null;
 
-        DB::transaction(function () use ($request, $id, &$errorMessage) {
+        DB::transaction(function () use ($request, $id, &$errorMessage, &$logDesc) {
             $peminjaman = PeminjamanPerson::lockForUpdate()->findOrFail($id);
 
-            // Jika sudah final, jangan bisa diubah lagi
             if (in_array($peminjaman->status, ['dikembalikan', 'ditolak'])) {
                 $errorMessage = 'Transaksi sudah selesai, tidak bisa diubah lagi';
                 return;
@@ -87,7 +143,6 @@ class PeminjamanPersonController extends Controller
 
             $inventaris = Inventaris::lockForUpdate()->findOrFail($peminjaman->inventaris_id);
 
-            // Pending → Disetujui
             if ($request->status === 'disetujui' && $peminjaman->status === 'pending') {
                 if ($peminjaman->jumlah_pinjam > $inventaris->jumlah) {
                     $errorMessage = 'Stok tidak cukup untuk disetujui';
@@ -98,13 +153,11 @@ class PeminjamanPersonController extends Controller
                 $inventaris->save();
             }
 
-            // Disetujui → Ditolak (tidak boleh)
             if ($request->status === 'ditolak' && $peminjaman->status === 'disetujui') {
                 $errorMessage = 'Transaksi yang sudah disetujui tidak bisa ditolak';
                 return;
             }
 
-            // Disetujui → Dikembalikan
             if ($request->status === 'dikembalikan') {
                 if ($peminjaman->status !== 'disetujui') {
                     $errorMessage = 'Tidak bisa mengembalikan barang yang belum disetujui';
@@ -118,25 +171,43 @@ class PeminjamanPersonController extends Controller
             }
 
             $peminjaman->status = $request->status;
+            if ($request->filled('catatan')) {
+                $peminjaman->catatan = $request->catatan;
+            }
             $peminjaman->save();
+
+            $kode = $peminjaman->kode_booking ?: '#' . $peminjaman->id;
+            $logDesc = "Mengubah status peminjaman [{$kode}] ({$peminjaman->nama_peminjam} - {$inventaris->nama}) menjadi {$request->status}.";
         });
 
         if ($errorMessage) {
             return back()->with('error', $errorMessage);
         }
 
+        if ($logDesc) {
+            ActivityLog::record($request->status, 'Peminjaman Perorangan', $logDesc);
+        }
+
         return redirect('/peminjaman-person')->with('success', 'Status peminjaman diperbarui');
     }
 
-    /**
-     * Export semua data peminjaman perorangan ke PDF.
-     */
-    public function exportPdf()
+    public function exportPdf(Request $request)
     {
-        $peminjaman = PeminjamanPerson::with('inventaris')->latest()->get();
+        $peminjaman = $this->buildFilteredQuery($request)->latest()->get();
         $pdf = Pdf::loadView('pdf.peminjaman_person', compact('peminjaman'))
-                  ->setPaper('a4', 'portrait');
+            ->setPaper('a4', 'portrait');
 
         return $pdf->download('Laporan-Peminjaman-Perorangan-' . date('Ymd') . '.pdf');
+    }
+
+    public function cetakBukti($id)
+    {
+        $peminjaman = PeminjamanPerson::with('inventaris')->findOrFail($id);
+        $pdf = Pdf::loadView('pdf.bukti_peminjaman', compact('peminjaman'))
+            ->setPaper('a4', 'portrait');
+
+        $kode = $peminjaman->kode_booking ?: $peminjaman->id;
+
+        return $pdf->download('Bukti-Peminjaman-' . $kode . '.pdf');
     }
 }

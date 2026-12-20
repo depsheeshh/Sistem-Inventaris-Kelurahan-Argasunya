@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Inventaris;
-use App\Models\Ruangan;
 use App\Models\Peminjaman;
 use App\Models\PeminjamanPerson;
+use App\Models\Ruangan;
 
 class DashboardController extends Controller
 {
@@ -21,8 +22,39 @@ class DashboardController extends Controller
         $peminjamanAktif = Peminjaman::where('status', 'disetujui')->count()
             + PeminjamanPerson::where('status', 'disetujui')->count();
 
+        $pendingRuanganCount = Peminjaman::where('status', 'pending')->count();
+        $pendingPersonCount  = PeminjamanPerson::where('status', 'pending')->count();
+        $totalPending        = $pendingRuanganCount + $pendingPersonCount;
+
+        $today = now()->toDateString();
+        $terlambatRuangan = Peminjaman::with(['inventaris', 'ruangan'])
+            ->where('status', 'disetujui')
+            ->whereNotNull('rencana_kembali')
+            ->whereDate('rencana_kembali', '<', $today)
+            ->orderBy('rencana_kembali')
+            ->get();
+
+        $terlambatPerson = PeminjamanPerson::with('inventaris')
+            ->where('status', 'disetujui')
+            ->whereNotNull('rencana_kembali')
+            ->whereDate('rencana_kembali', '<', $today)
+            ->orderBy('rencana_kembali')
+            ->get();
+
+        $totalTerlambat = $terlambatRuangan->count() + $terlambatPerson->count();
+
         $barangTersedia = Inventaris::where('jumlah', '>', 0)->count();
         $barangHabis = Inventaris::where('jumlah', '=', 0)->count();
+
+        // Pengajuan pending terbaru (untuk aksi cepat petugas)
+        $pendingTerbaruPerson = PeminjamanPerson::with('inventaris')
+            ->where('status', 'pending')
+            ->latest()
+            ->limit(5)
+            ->get();
+
+        // Aktivitas terbaru
+        $aktivitasTerbaru = ActivityLog::latest()->limit(6)->get();
 
         // Data grafik: peminjaman per ruangan (bar chart)
         $peminjamanPerRuangan = Peminjaman::with('ruangan')
@@ -37,11 +69,12 @@ class DashboardController extends Controller
             });
 
         return view('dashboard', compact(
-            'totalInventaris','totalRuangan','totalPeminjaman','peminjamanAktif',
-            'barangTersedia','barangHabis',
-            'peminjamanPerRuangan','totalPeminjamanRuangan','totalPeminjamanPerson'
+            'totalInventaris', 'totalRuangan', 'totalPeminjaman', 'peminjamanAktif',
+            'totalPending', 'pendingRuanganCount', 'pendingPersonCount',
+            'totalTerlambat', 'terlambatRuangan', 'terlambatPerson',
+            'barangTersedia', 'barangHabis',
+            'pendingTerbaruPerson', 'aktivitasTerbaru',
+            'peminjamanPerRuangan', 'totalPeminjamanRuangan', 'totalPeminjamanPerson'
         ));
     }
 }
-
-

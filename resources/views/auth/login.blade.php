@@ -30,6 +30,11 @@
                     </div>
                     <button class="btn btn-primary w-100">Login</button>
                 </form>
+                <div class="text-center mt-3">
+                    <a href="{{ route('portal.index') }}" class="text-decoration-none small text-muted">
+                        <i class="bi bi-arrow-left me-1"></i>Kembali ke Portal Publik Warga
+                    </a>
+                </div>
             </div>
         </div>
     </div>

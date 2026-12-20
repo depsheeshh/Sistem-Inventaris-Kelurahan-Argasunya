@@ -27,7 +27,6 @@
         <span>Dashboard</span>
     </a>
 
-    <!-- Inventaris Gudang -->
     <a href="{{ url('/inventaris') }}" class="sidebar-link {{ request()->is('inventaris*') ? 'active' : '' }}">
         <i class="bi bi-box-seam"></i>
         <span>Inventaris Kelurahan</span>
@@ -52,33 +51,62 @@
         </div>
     </div>
 
-
     <!-- Menu Peminjaman -->
     <div class="sidebar-dropdown">
-        <a href="#peminjamanMenu" class="sidebar-link d-flex align-items-center" 
-        data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="peminjamanMenu">
+        <a href="#peminjamanMenu" class="sidebar-link d-flex align-items-center"
+        data-bs-toggle="collapse" role="button" aria-expanded="{{ request()->is('peminjaman*') ? 'true' : 'false' }}" aria-controls="peminjamanMenu">
             <i class="bi bi-arrow-left-right"></i>
             <span>Peminjaman</span>
-            <i class="bi bi-chevron-down ms-auto"></i>
+            @if(($sidebarPendingTotal ?? 0) > 0)
+                <span class="badge bg-warning text-dark rounded-pill ms-auto me-1">{{ $sidebarPendingTotal }}</span>
+                <i class="bi bi-chevron-down"></i>
+            @else
+                <i class="bi bi-chevron-down ms-auto"></i>
+            @endif
         </a>
-        <div class="collapse {{ request()->is('peminjaman*') || request()->is('peminjaman-person*') ? 'show' : '' }}" id="peminjamanMenu">
+        <div class="collapse {{ request()->is('peminjaman*') ? 'show' : '' }}" id="peminjamanMenu">
             <div class="sidebar-submenu">
-                <a href="{{ url('/peminjaman') }}" 
+                <a href="{{ url('/peminjaman') }}"
                 class="sidebar-link {{ request()->is('peminjaman') || request()->is('peminjaman/*') ? 'active' : '' }}">
-                    <i class="bi bi-building me-2"></i>Peminjaman Ruangan
+                    <i class="bi bi-building me-1"></i>
+                    <span>Peminjaman Ruangan</span>
+                    @if(($sidebarPendingRuangan ?? 0) > 0)
+                        <span class="badge bg-warning text-dark rounded-pill ms-auto">{{ $sidebarPendingRuangan }}</span>
+                    @endif
                 </a>
-                <a href="{{ url('/peminjaman-person') }}" 
+                <a href="{{ url('/peminjaman-person') }}"
                 class="sidebar-link {{ request()->is('peminjaman-person') || request()->is('peminjaman-person/*') ? 'active' : '' }}">
-                    <i class="bi bi-person-lines-fill me-2"></i>Peminjaman Luar
+                    <i class="bi bi-person-lines-fill me-1"></i>
+                    <span>Peminjaman Perorangan</span>
+                    @if(($sidebarPendingPerson ?? 0) > 0)
+                        <span class="badge bg-warning text-dark rounded-pill ms-auto">{{ $sidebarPendingPerson }}</span>
+                    @endif
                 </a>
             </div>
         </div>
     </div>
 
+    <a href="{{ route('portal.index') }}" target="_blank" class="sidebar-link">
+        <i class="bi bi-globe2"></i>
+        <span>Portal Publik Warga</span>
+    </a>
+
+    @if(Auth::check() && Auth::user()->hasAnyRole(['Admin', 'Lurah']))
+        <div class="sidebar-divider"></div>
+        <span class="sidebar-section-label">PENGAWASAN</span>
+        <a href="{{ route('activity-logs.index') }}" class="sidebar-link {{ request()->is('activity-logs*') ? 'active' : '' }}">
+            <i class="bi bi-clock-history"></i>
+            <span>Riwayat Aktivitas</span>
+        </a>
+    @endif
 
     @if(Auth::check() && Auth::user()->hasRole('Admin'))
         <div class="sidebar-divider"></div>
         <span class="sidebar-section-label">ADMINISTRASI</span>
+        <a href="{{ route('ruangan.manage') }}" class="sidebar-link {{ request()->is('manajemen-ruangan*') ? 'active' : '' }}">
+            <i class="bi bi-door-open-fill"></i>
+            <span>Manajemen Ruangan</span>
+        </a>
         <a href="{{ url('/users') }}" class="sidebar-link {{ request()->is('users*') ? 'active' : '' }}">
             <i class="bi bi-people-fill"></i>
             <span>Manajemen User</span>

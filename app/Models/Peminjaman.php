@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,10 +18,30 @@ class Peminjaman extends Model
         'user_id',
         'jumlah_pinjam',
         'tanggal_pinjam',
+        'rencana_kembali',
         'tanggal_kembali',
+        'keperluan',
         'status',
+        'catatan',
     ];
 
+    public function isTerlambat(): bool
+    {
+        if ($this->status !== 'disetujui' || !$this->rencana_kembali) {
+            return false;
+        }
+
+        return Carbon::parse($this->rencana_kembali)->endOfDay()->isPast();
+    }
+
+    public function hariTerlambat(): int
+    {
+        if (!$this->isTerlambat()) {
+            return 0;
+        }
+
+        return (int) Carbon::parse($this->rencana_kembali)->startOfDay()->diffInDays(now()->startOfDay());
+    }
 
     public function inventaris()
     {

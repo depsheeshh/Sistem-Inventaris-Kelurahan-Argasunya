@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Peminjaman;
+use App\Models\PeminjamanPerson;
 use App\Models\Ruangan;
 use Carbon\Carbon;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -13,28 +15,19 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        // Gunakan Bootstrap 5 untuk tampilan pagination
         Paginator::useBootstrapFive();
-
-        // Set locale Carbon ke Bahasa Indonesia (untuk format tanggal & PDF)
         Carbon::setLocale('id');
 
-        // Rate limiter untuk login (maks 5 percobaan per menit per username+IP)
+        // Rate limiter untuk login (maks 5 percobaan per menit)
         RateLimiter::for('login', function (Request $request) {
-            $key = strtolower((string) $request->input('username')).'|'.$request->ip();
+            $key = strtolower((string) $request->input('username')) . '|' . $request->ip();
 
             return Limit::perMinute(5)->by($key)->response(function () {
                 return back()
@@ -43,9 +36,26 @@ class AppServiceProvider extends ServiceProvider
             });
         });
 
-        // Share daftar ruangan khusus untuk sidebar
+        // Rate limiter untuk pengajuan publik (maks 10 pengajuan per 10 menit per IP)
+        RateLimiter::for('public-booking', function (Request $request) {
+            return Limit::perMinutes(10, 10)->by($request->ip())->response(function () {
+                return back()
+                    ->withInput()
+                    ->with('error', 'Terlalu banyak pengajuan dalam waktu singkat. Silakan tunggu beberapa menit sebelum mencoba lagi.');
+            });
+        });
+
+        // Share daftar ruangan dan jumlah pending peminjaman ke sidebar
         View::composer('layouts.sidebar', function ($view) {
-            $view->with('sidebarRuangan', Ruangan::orderBy('nama')->get());
+            $pendingRuangan = Peminjaman::where('status', 'pending')->count();
+            $pendingPerson  = PeminjamanPerson::where('status', 'pending')->count();
+
+            $view->with([
+                'sidebarRuangan'        => Ruangan::orderBy('nama')->get(),
+                'sidebarPendingRuangan' => $pendingRuangan,
+                'sidebarPendingPerson'  => $pendingPerson,
+                'sidebarPendingTotal'   => $pendingRuangan + $pendingPerson,
+            ]);
         });
     }
 }
