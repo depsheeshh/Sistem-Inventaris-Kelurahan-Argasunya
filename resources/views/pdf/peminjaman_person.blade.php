@@ -227,9 +227,6 @@
     $tahunSurat = \Carbon\Carbon::now()->year;
     $nomorSurat = $nomorUrut . '/INV/' . $tahunSurat;
 @endphp
-<table class="meta-table" style="margin-bottom:8px;">
-    
-</table>
 
 {{-- ===== META INFO ===== --}}
 @php

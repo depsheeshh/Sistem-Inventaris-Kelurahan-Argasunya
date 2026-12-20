@@ -33,8 +33,13 @@ class RoleController extends Controller
     public function destroy($id)
     {
         $role = Role::findOrFail($id);
+
+        if (in_array($role->name, ['Admin', 'Petugas', 'Lurah'])) {
+            return back()->with('error', 'Role bawaan sistem (' . $role->name . ') tidak dapat dihapus.');
+        }
+
         $role->delete();
-        return redirect('/roles')->with('success','Role berhasil dihapus');
+        return redirect('/roles')->with('success', 'Role berhasil dihapus');
     }
 
     public function assignPermissions(Request $request, $id)

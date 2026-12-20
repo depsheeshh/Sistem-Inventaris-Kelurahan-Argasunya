@@ -29,7 +29,9 @@ class AuthController extends Controller
                 ->with('success', 'Selamat datang, login berhasil!');
         }
 
-        return back()->withErrors(['login' => 'Username atau password salah']);
+        return back()
+            ->withInput(['username' => $request->username])
+            ->withErrors(['login' => 'Username atau password salah']);
     }
 
     public function logout(Request $request)

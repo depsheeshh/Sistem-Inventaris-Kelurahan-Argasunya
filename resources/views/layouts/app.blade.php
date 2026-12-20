@@ -375,7 +375,7 @@
         .page-title { font-size: 1.25rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px; }
         .page-subtitle { font-size: 0.825rem; color: var(--text-muted); margin-bottom: 24px; }
         .img-sq { border-radius: 10px; object-fit: cover; }
-        .table-responsive { border-radius: 14px; overflow: hidden; }
+        .table-responsive { border-radius: 14px; overflow-x: auto; }
 
         /* =====================
            RESPONSIVE
@@ -442,6 +442,13 @@
             @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            @endif
+
+            @if(session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-circle-fill me-2"></i>{{ session('error') }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
             @endif

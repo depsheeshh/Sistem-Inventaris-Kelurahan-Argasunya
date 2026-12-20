@@ -57,10 +57,11 @@
             </div>
         </div>
     </div>
+</div>
 
-    <div class="row g-4 mt-2">
+<div class="row g-4 mt-1">
     <!-- Barang Tersedia -->
-    <div class="col-md-3">
+    <div class="col-md-6">
         <div class="card text-center h-100">
             <div class="card-body py-4">
                 <div style="width:52px;height:52px;background:#ebfbee;border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
@@ -73,7 +74,7 @@
     </div>
 
     <!-- Barang Habis -->
-    <div class="col-md-3">
+    <div class="col-md-6">
         <div class="card text-center h-100">
             <div class="card-body py-4">
                 <div style="width:52px;height:52px;background:#fff5f5;border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
@@ -84,8 +85,6 @@
             </div>
         </div>
     </div>
-</div>
-
 </div>
 
 {{-- ===== GRAFIK ANALISIS PEMINJAMAN ===== --}}

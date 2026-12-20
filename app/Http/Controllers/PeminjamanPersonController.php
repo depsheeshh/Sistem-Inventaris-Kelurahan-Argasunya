@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\PeminjamanPerson;
 use App\Models\Inventaris;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\Storage;
 
 class PeminjamanPersonController extends Controller
 {
@@ -21,7 +21,7 @@ class PeminjamanPersonController extends Controller
     {
         // Terbaru di atas
         $peminjaman = PeminjamanPerson::with('inventaris')->latest()->paginate(10);
-        $inventaris = Inventaris::where('jumlah', '>', 0)->get();
+        $inventaris = Inventaris::where('jumlah', '>', 0)->where('kondisi', '!=', 'hilang')->orderBy('nama')->get();
         return view('peminjaman_person.index', compact('peminjaman', 'inventaris'));
     }
 
@@ -39,6 +39,10 @@ class PeminjamanPersonController extends Controller
         ]);
 
         $inventaris = Inventaris::findOrFail($request->inventaris_id);
+
+        if ($inventaris->kondisi === 'hilang') {
+            return back()->with('error', 'Barang dengan kondisi hilang tidak dapat dipinjam.');
+        }
 
         if ($request->jumlah_pinjam > $inventaris->jumlah) {
             return back()->with('error', 'Jumlah pinjam melebihi stok tersedia');
@@ -66,48 +70,60 @@ class PeminjamanPersonController extends Controller
     {
         $this->authorizeWrite();
 
-        $peminjaman = PeminjamanPerson::findOrFail($id);
-
-        // Jika sudah final, jangan bisa diubah lagi
-        if (in_array($peminjaman->status, ['dikembalikan', 'ditolak'])) {
-            return back()->with('error', 'Transaksi sudah selesai, tidak bisa diubah lagi');
-        }
-
         $request->validate([
             'status' => 'required|in:disetujui,ditolak,dikembalikan',
         ]);
 
-        $inventaris = $peminjaman->inventaris;
+        $errorMessage = null;
 
-        // Pending → Disetujui
-        if ($request->status == 'disetujui' && $peminjaman->status == 'pending') {
-            if ($peminjaman->jumlah_pinjam > $inventaris->jumlah) {
-                return back()->with('error', 'Stok tidak cukup untuk disetujui');
+        DB::transaction(function () use ($request, $id, &$errorMessage) {
+            $peminjaman = PeminjamanPerson::lockForUpdate()->findOrFail($id);
+
+            // Jika sudah final, jangan bisa diubah lagi
+            if (in_array($peminjaman->status, ['dikembalikan', 'ditolak'])) {
+                $errorMessage = 'Transaksi sudah selesai, tidak bisa diubah lagi';
+                return;
             }
-            $inventaris->jumlah -= $peminjaman->jumlah_pinjam;
-            $inventaris->status = $inventaris->jumlah > 0 ? 'tersedia' : 'habis';
-            $inventaris->save();
-        }
 
-        // Disetujui → Ditolak (tidak boleh)
-        if ($request->status == 'ditolak' && $peminjaman->status == 'disetujui') {
-            return back()->with('error', 'Transaksi yang sudah disetujui tidak bisa ditolak');
-        }
+            $inventaris = Inventaris::lockForUpdate()->findOrFail($peminjaman->inventaris_id);
 
-        // Disetujui → Dikembalikan
-        if ($request->status == 'dikembalikan') {
-            if ($peminjaman->status != 'disetujui') {
-                return back()->with('error', 'Tidak bisa mengembalikan barang yang belum disetujui');
+            // Pending → Disetujui
+            if ($request->status === 'disetujui' && $peminjaman->status === 'pending') {
+                if ($peminjaman->jumlah_pinjam > $inventaris->jumlah) {
+                    $errorMessage = 'Stok tidak cukup untuk disetujui';
+                    return;
+                }
+                $inventaris->jumlah -= $peminjaman->jumlah_pinjam;
+                $inventaris->status = $inventaris->jumlah > 0 ? 'tersedia' : 'habis';
+                $inventaris->save();
             }
-            $inventaris->jumlah += $peminjaman->jumlah_pinjam;
-            $inventaris->status = $inventaris->jumlah > 0 ? 'tersedia' : 'habis';
-            $inventaris->save();
 
-            $peminjaman->tanggal_kembali = now();
+            // Disetujui → Ditolak (tidak boleh)
+            if ($request->status === 'ditolak' && $peminjaman->status === 'disetujui') {
+                $errorMessage = 'Transaksi yang sudah disetujui tidak bisa ditolak';
+                return;
+            }
+
+            // Disetujui → Dikembalikan
+            if ($request->status === 'dikembalikan') {
+                if ($peminjaman->status !== 'disetujui') {
+                    $errorMessage = 'Tidak bisa mengembalikan barang yang belum disetujui';
+                    return;
+                }
+                $inventaris->jumlah += $peminjaman->jumlah_pinjam;
+                $inventaris->status = $inventaris->jumlah > 0 ? 'tersedia' : 'habis';
+                $inventaris->save();
+
+                $peminjaman->tanggal_kembali = now();
+            }
+
+            $peminjaman->status = $request->status;
+            $peminjaman->save();
+        });
+
+        if ($errorMessage) {
+            return back()->with('error', $errorMessage);
         }
-
-        $peminjaman->status = $request->status;
-        $peminjaman->save();
 
         return redirect('/peminjaman-person')->with('success', 'Status peminjaman diperbarui');
     }
@@ -117,7 +133,7 @@ class PeminjamanPersonController extends Controller
      */
     public function exportPdf()
     {
-        $peminjaman = PeminjamanPerson::with('inventaris')->get();
+        $peminjaman = PeminjamanPerson::with('inventaris')->latest()->get();
         $pdf = Pdf::loadView('pdf.peminjaman_person', compact('peminjaman'))
                   ->setPaper('a4', 'portrait');
 

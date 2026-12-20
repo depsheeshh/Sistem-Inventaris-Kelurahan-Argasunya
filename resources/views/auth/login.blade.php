@@ -22,7 +22,7 @@
                     @csrf
                     <div class="mb-3">
                         <label>Username</label>
-                        <input type="text" name="username" class="form-control" required autofocus>
+                        <input type="text" name="username" value="{{ old('username') }}" class="form-control" required autofocus>
                     </div>
                     <div class="mb-3">
                         <label>Password</label>

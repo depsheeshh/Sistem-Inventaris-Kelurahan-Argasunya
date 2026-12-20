@@ -35,14 +35,14 @@
 
     <!-- Dropdown Ruangan -->
     <div class="sidebar-dropdown">
-        <a href="#ruanganMenu" class="sidebar-link d-flex align-items-center" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="ruanganMenu">
+        <a href="#ruanganMenu" class="sidebar-link d-flex align-items-center" data-bs-toggle="collapse" role="button" aria-expanded="{{ request()->is('ruangan/*') ? 'true' : 'false' }}" aria-controls="ruanganMenu">
             <i class="bi bi-building"></i>
             <span>Ruangan</span>
             <i class="bi bi-chevron-down ms-auto"></i>
         </a>
-        <div class="collapse" id="ruanganMenu">
+        <div class="collapse {{ request()->is('ruangan/*') ? 'show' : '' }}" id="ruanganMenu">
             <div class="sidebar-submenu">
-                @foreach(\App\Models\Ruangan::all() as $ruangan)
+                @foreach($sidebarRuangan ?? [] as $ruangan)
                     <a href="{{ url('/ruangan/'.$ruangan->kode) }}"
                     class="sidebar-link {{ request()->is('ruangan/'.$ruangan->kode) ? 'active' : '' }}">
                         {{ $ruangan->nama }}

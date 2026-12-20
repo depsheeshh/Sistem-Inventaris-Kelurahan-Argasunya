@@ -25,107 +25,123 @@
 
 <div class="card shadow-sm">
     <div class="card-body p-0">
-        <table class="table mb-0">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Barang</th>
-                    <th>Foto Peminjam</th>
-                    <th>Nama Peminjam</th>
-                    <th>Kontak</th>
-                    <th>Jumlah Pinjam</th>
-                    <th>Tgl Pinjam</th>
-                    <th>Tgl Kembali</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($peminjaman as $p)
-                <tr>
-                    <td>{{ ($peminjaman->currentPage() - 1) * 10 + $loop->iteration }}</td>
-                    <td>{{ $p->inventaris->nama }}</td>
-                    <td>
-                        @if($p->foto_peminjam)
-                            <img src="{{ Storage::url($p->foto_peminjam) }}"
-                                 alt="Foto {{ $p->nama_peminjam }}"
-                                 style="width:52px;height:52px;object-fit:cover;border-radius:50%;cursor:pointer;border:2px solid #dee2e6;"
-                                 data-bs-toggle="modal"
-                                 data-bs-target="#fotoPeminjamModal{{ $p->id }}">
-                        @else
-                            <div style="width:52px;height:52px;background:#f1f3f5;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #dee2e6;">
-                                <i class="bi bi-person text-muted" style="font-size:1.4rem;"></i>
-                            </div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Barang</th>
+                        <th>Foto Peminjam</th>
+                        <th>Nama Peminjam</th>
+                        <th>Kontak</th>
+                        <th>Jumlah Pinjam</th>
+                        <th>Tgl Pinjam</th>
+                        <th>Tgl Kembali</th>
+                        <th>Status</th>
+                        @if(Auth::user()->hasAnyRole(['Admin', 'Petugas']))
+                        <th>Aksi</th>
                         @endif
-                    </td>
-                    <td>{{ $p->nama_peminjam }}</td>
-                    <td>{{ $p->kontak ?? '-' }}</td>
-                    <td>{{ $p->jumlah_pinjam }}</td>
-                    <td>{{ $p->tanggal_pinjam }}</td>
-                    <td>{{ $p->tanggal_kembali ?? '-' }}</td>
-                    <td>
-                        <span class="badge
-                            @if($p->status=='pending') bg-warning text-dark
-                            @elseif($p->status=='disetujui') bg-success
-                            @elseif($p->status=='ditolak') bg-danger
-                            @elseif($p->status=='dikembalikan') bg-secondary
-                            @endif">
-                            {{ ucfirst($p->status) }}
-                        </span>
-                    </td>
-                    <td>
-                        @if($p->status == 'pending')
-                            <form method="POST" action="/peminjaman-person/{{ $p->id }}">
-                                @csrf @method('PUT')
-                                <select name="status" class="form-select form-select-sm d-inline w-auto">
-                                    <option value="disetujui">Setujui</option>
-                                    <option value="ditolak">Tolak</option>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-primary">Update</button>
-                            </form>
-                        @elseif($p->status == 'disetujui')
-                            <form method="POST" action="/peminjaman-person/{{ $p->id }}">
-                                @csrf @method('PUT')
-                                <select name="status" class="form-select form-select-sm d-inline w-auto">
-                                    <option value="dikembalikan">Kembalikan</option>
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-primary">Update</button>
-                            </form>
-                        @else
-                            <span class="text-muted">Transaksi selesai</span>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($peminjaman as $p)
+                    <tr>
+                        <td>{{ ($peminjaman->currentPage() - 1) * $peminjaman->perPage() + $loop->iteration }}</td>
+                        <td>{{ $p->inventaris->nama ?? '-' }}</td>
+                        <td>
+                            @if($p->foto_peminjam)
+                                <img src="{{ Storage::url($p->foto_peminjam) }}"
+                                     alt="Foto {{ $p->nama_peminjam }}"
+                                     style="width:52px;height:52px;object-fit:cover;border-radius:50%;cursor:pointer;border:2px solid #dee2e6;"
+                                     data-bs-toggle="modal"
+                                     data-bs-target="#fotoPeminjamModal{{ $p->id }}">
+                            @else
+                                <div style="width:52px;height:52px;background:#f1f3f5;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #dee2e6;">
+                                    <i class="bi bi-person text-muted" style="font-size:1.4rem;"></i>
+                                </div>
+                            @endif
+                        </td>
+                        <td>{{ $p->nama_peminjam }}</td>
+                        <td>{{ $p->kontak ?? '-' }}</td>
+                        <td>{{ $p->jumlah_pinjam }}</td>
+                        <td>{{ $p->tanggal_pinjam }}</td>
+                        <td>{{ $p->tanggal_kembali ?? '-' }}</td>
+                        <td>
+                            <span class="badge
+                                @if($p->status=='pending') bg-warning text-dark
+                                @elseif($p->status=='disetujui') bg-success
+                                @elseif($p->status=='ditolak') bg-danger
+                                @elseif($p->status=='dikembalikan') bg-secondary
+                                @endif">
+                                {{ ucfirst($p->status) }}
+                            </span>
+                        </td>
+                        @if(Auth::user()->hasAnyRole(['Admin', 'Petugas']))
+                        <td>
+                            @if($p->status == 'pending')
+                                <form method="POST" action="/peminjaman-person/{{ $p->id }}" class="d-flex gap-1 align-items-center">
+                                    @csrf @method('PUT')
+                                    <select name="status" class="form-select form-select-sm w-auto">
+                                        <option value="disetujui">Setujui</option>
+                                        <option value="ditolak">Tolak</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-primary">Update</button>
+                                </form>
+                            @elseif($p->status == 'disetujui')
+                                <form method="POST" action="/peminjaman-person/{{ $p->id }}" class="d-flex gap-1 align-items-center">
+                                    @csrf @method('PUT')
+                                    <select name="status" class="form-select form-select-sm w-auto">
+                                        <option value="dikembalikan">Kembalikan</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-primary">Update</button>
+                                </form>
+                            @else
+                                <span class="text-muted small">Transaksi selesai</span>
+                            @endif
+                        </td>
                         @endif
-                    </td>
-                </tr>
-
-                @if($p->foto_peminjam)
-                <!-- Modal Foto Peminjam -->
-                <div class="modal fade" id="fotoPeminjamModal{{ $p->id }}" tabindex="-1">
-                  <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                      <div class="modal-header">
-                        <h5 class="modal-title"><i class="bi bi-person-circle me-2"></i>{{ $p->nama_peminjam }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                      </div>
-                      <div class="modal-body text-center p-3">
-                        <img src="{{ Storage::url($p->foto_peminjam) }}" alt="Foto {{ $p->nama_peminjam }}" class="img-fluid rounded-circle shadow" style="max-width:280px;max-height:280px;object-fit:cover;">
-                        <p class="mt-3 fw-semibold mb-1">{{ $p->nama_peminjam }}</p>
-                        @if($p->kontak)<p class="text-muted small">{{ $p->kontak }}</p>@endif
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                @endif
-                @endforeach
-            </tbody>
-        </table>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="{{ Auth::user()->hasAnyRole(['Admin', 'Petugas']) ? 10 : 9 }}" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+                            Belum ada data peminjaman perorangan.
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
+
+@foreach($peminjaman as $p)
+    @if($p->foto_peminjam)
+    <!-- Modal Foto Peminjam -->
+    <div class="modal fade" id="fotoPeminjamModal{{ $p->id }}" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-person-circle me-2"></i>{{ $p->nama_peminjam }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body text-center p-3">
+            <img src="{{ Storage::url($p->foto_peminjam) }}" alt="Foto {{ $p->nama_peminjam }}" class="img-fluid rounded-circle shadow" style="max-width:280px;max-height:280px;object-fit:cover;">
+            <p class="mt-3 fw-semibold mb-1">{{ $p->nama_peminjam }}</p>
+            @if($p->kontak)<p class="text-muted small">{{ $p->kontak }}</p>@endif
+          </div>
+        </div>
+      </div>
+    </div>
+    @endif
+@endforeach
 
 {{-- Pagination --}}
 <div class="mt-3 d-flex justify-content-center">
     {{ $peminjaman->links() }}
 </div>
 
+@if(Auth::user()->hasAnyRole(['Admin', 'Petugas']))
 <!-- Modal Request -->
 <div class="modal fade" id="createPeminjamanPersonModal" tabindex="-1">
   <div class="modal-dialog">
@@ -135,6 +151,11 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
+        @if($inventaris->isEmpty())
+            <div class="alert alert-warning mb-0">
+                <i class="bi bi-exclamation-triangle me-2"></i>Belum ada barang dengan stok tersedia untuk dipinjam.
+            </div>
+        @else
         <form method="POST" action="/peminjaman-person" enctype="multipart/form-data">
           @csrf
           <div class="mb-3">
@@ -152,27 +173,47 @@
           </div>
           <div class="mb-3">
             <label>Barang</label>
-            <select name="inventaris_id" class="form-select" required>
+            <select name="inventaris_id" id="personInventarisSelect" class="form-select" required>
               @foreach($inventaris as $item)
-                <option value="{{ $item->id }}">
+                <option value="{{ $item->id }}" data-stok="{{ $item->jumlah }}">
                   {{ $item->nama }} - Stok: {{ $item->jumlah }}
                 </option>
               @endforeach
             </select>
           </div>
           <div class="mb-3">
-            <label>Jumlah Pinjam</label>
-            <input type="number" name="jumlah_pinjam" class="form-control" min="1" required>
+            <label>Jumlah Pinjam <span class="text-muted" id="personStokHint"></span></label>
+            <input type="number" name="jumlah_pinjam" id="personJumlahInput" class="form-control" min="1" max="{{ $inventaris->first()->jumlah ?? 1 }}" value="1" required>
           </div>
           <div class="mb-3">
             <label>Tanggal Pinjam</label>
-            <input type="date" name="tanggal_pinjam" class="form-control" required>
+            <input type="date" name="tanggal_pinjam" value="{{ date('Y-m-d') }}" class="form-control" required>
           </div>
           <button type="submit" class="btn btn-primary w-100">Submit Request</button>
         </form>
+        @endif
       </div>
     </div>
   </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const select = document.getElementById('personInventarisSelect');
+    const input  = document.getElementById('personJumlahInput');
+    const hint   = document.getElementById('personStokHint');
+    if (!select || !input) return;
+
+    function syncMaxStok() {
+        const stok = parseInt(select.options[select.selectedIndex]?.dataset.stok || '1', 10);
+        input.max = stok;
+        if (parseInt(input.value, 10) > stok) input.value = stok;
+        if (hint) hint.textContent = `(maks. ${stok})`;
+    }
+    select.addEventListener('change', syncMaxStok);
+    syncMaxStok();
+});
+</script>
+@endif
 
 @endsection

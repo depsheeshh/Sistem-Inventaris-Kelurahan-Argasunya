@@ -13,11 +13,16 @@ class DashboardController extends Controller
     {
         $totalInventaris = Inventaris::count();
         $totalRuangan = Ruangan::count();
-        $totalPeminjaman = Peminjaman::count();
-        $peminjamanAktif = Peminjaman::where('status','disetujui')->count();
 
-        $barangTersedia = Inventaris::where('jumlah','>',0)->count();
-        $barangHabis = Inventaris::where('jumlah','=',0)->count();
+        $totalPeminjamanRuangan = Peminjaman::count();
+        $totalPeminjamanPerson  = PeminjamanPerson::count();
+        $totalPeminjaman        = $totalPeminjamanRuangan + $totalPeminjamanPerson;
+
+        $peminjamanAktif = Peminjaman::where('status', 'disetujui')->count()
+            + PeminjamanPerson::where('status', 'disetujui')->count();
+
+        $barangTersedia = Inventaris::where('jumlah', '>', 0)->count();
+        $barangHabis = Inventaris::where('jumlah', '=', 0)->count();
 
         // Data grafik: peminjaman per ruangan (bar chart)
         $peminjamanPerRuangan = Peminjaman::with('ruangan')
@@ -30,10 +35,6 @@ class DashboardController extends Controller
                     'total' => $item->total,
                 ];
             });
-
-        // Data grafik: perbandingan peminjaman ruangan vs perorangan (pie chart)
-        $totalPeminjamanRuangan  = Peminjaman::count();
-        $totalPeminjamanPerson   = PeminjamanPerson::count();
 
         return view('dashboard', compact(
             'totalInventaris','totalRuangan','totalPeminjaman','peminjamanAktif',

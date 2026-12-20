@@ -21,10 +21,16 @@ class Inventaris extends Model
         'foto',
     ];
 
-    // Relasi ke peminjaman
+    // Relasi ke peminjaman ruangan
     public function peminjaman()
     {
         return $this->hasMany(Peminjaman::class);
+    }
+
+    // Relasi ke peminjaman perorangan
+    public function peminjamanPerson()
+    {
+        return $this->hasMany(PeminjamanPerson::class);
     }
 }
 

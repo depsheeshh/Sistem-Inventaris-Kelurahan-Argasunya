@@ -11,12 +11,13 @@ class RuanganController extends Controller
 {
     public function index($kode)
     {
-        $ruangan = Ruangan::where('kode',$kode)->firstOrFail();
-        $peminjaman = Peminjaman::with('inventaris','user')
-                        ->where('ruangan_id',$ruangan->id)
+        $ruangan = Ruangan::where('kode', $kode)->firstOrFail();
+        $peminjaman = Peminjaman::with('inventaris', 'user')
+                        ->where('ruangan_id', $ruangan->id)
+                        ->latest()
                         ->get();
 
-        return view('ruangan.index', compact('ruangan','peminjaman'));
+        return view('ruangan.index', compact('ruangan', 'peminjaman'));
     }
 
     /**
@@ -27,6 +28,7 @@ class RuanganController extends Controller
         $ruangan   = Ruangan::where('kode', $kode)->firstOrFail();
         $peminjaman = Peminjaman::with('inventaris', 'user')
                         ->where('ruangan_id', $ruangan->id)
+                        ->latest()
                         ->get();
 
         $pdf = Pdf::loadView('pdf.peminjaman', compact('ruangan', 'peminjaman'))
